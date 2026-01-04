@@ -14,7 +14,7 @@
     "rest-api",
     "express"
   ],
-  "author": "",
+  "author": "Aziz Sobirov | azizdev.uz",
   "license": "ISC",
   "dependencies": {
     "@google-analytics/data": "^5.2.1",
