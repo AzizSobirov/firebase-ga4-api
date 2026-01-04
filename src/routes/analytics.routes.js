@@ -233,4 +233,259 @@ router.get('/pages', analyticsController.getPages);
  */
 router.get('/events', analyticsController.getEvents);
 
+/**
+ * @swagger
+ * /api/analytics/realtime/active-users:
+ *   get:
+ *     summary: Get real-time active users count
+ *     tags: [Analytics]
+ *     responses:
+ *       200:
+ *         description: Successfully retrieved real-time active users
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     activeUsers:
+ *                       type: integer
+ *                     timestamp:
+ *                       type: string
+ *       500:
+ *         description: Internal server error
+ */
+router.get('/realtime/active-users', analyticsController.getRealTimeActiveUsers);
+
+/**
+ * @swagger
+ * /api/analytics/realtime/active-users/pages:
+ *   get:
+ *     summary: Get real-time active users by page
+ *     tags: [Analytics]
+ *     responses:
+ *       200:
+ *         description: Successfully retrieved real-time active users by page
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     totalActiveUsers:
+ *                       type: integer
+ *                     pages:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           pageName:
+ *                             type: string
+ *                           activeUsers:
+ *                             type: integer
+ *                     timestamp:
+ *                       type: string
+ *       500:
+ *         description: Internal server error
+ */
+router.get('/realtime/active-users/pages', analyticsController.getRealTimeActiveUsersByPage);
+
+/**
+ * @swagger
+ * /api/analytics/realtime/active-users/countries:
+ *   get:
+ *     summary: Get real-time active users by country
+ *     tags: [Analytics]
+ *     responses:
+ *       200:
+ *         description: Successfully retrieved real-time active users by country
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     totalActiveUsers:
+ *                       type: integer
+ *                     countries:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           country:
+ *                             type: string
+ *                           activeUsers:
+ *                             type: integer
+ *                     timestamp:
+ *                       type: string
+ *       500:
+ *         description: Internal server error
+ */
+router.get('/realtime/active-users/countries', analyticsController.getRealTimeActiveUsersByCountry);
+
+/**
+ * @swagger
+ * /api/analytics/geographical:
+ *   get:
+ *     summary: Get geographical analytics by country
+ *     tags: [Analytics]
+ *     parameters:
+ *       - in: query
+ *         name: startDate
+ *         schema:
+ *           type: string
+ *         description: Start date (YYYY-MM-DD)
+ *       - in: query
+ *         name: endDate
+ *         schema:
+ *           type: string
+ *         description: End date (YYYY-MM-DD)
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *         description: Predefined period (e.g. last7days, last30days)
+ *     responses:
+ *       200:
+ *         description: Successfully retrieved geographical analytics
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     dateRange:
+ *                       type: object
+ *                       properties:
+ *                         startDate:
+ *                           type: string
+ *                         endDate:
+ *                           type: string
+ *                     summary:
+ *                       type: object
+ *                       properties:
+ *                         totalCountries:
+ *                           type: integer
+ *                         totalActiveUsers:
+ *                           type: integer
+ *                         totalNewUsers:
+ *                           type: integer
+ *                         totalSessions:
+ *                           type: integer
+ *                         totalPageViews:
+ *                           type: integer
+ *                     countries:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           country:
+ *                             type: string
+ *                           countryCode:
+ *                             type: string
+ *                           activeUsers:
+ *                             type: integer
+ *                           newUsers:
+ *                             type: integer
+ *                           sessions:
+ *                             type: integer
+ *                           pageViews:
+ *                             type: integer
+ *                           avgSessionDuration:
+ *                             type: number
+ *       500:
+ *         description: Internal server error
+ */
+router.get('/geographical', analyticsController.getGeographicalAnalytics);
+
+/**
+ * @swagger
+ * /api/analytics/geographical/cities:
+ *   get:
+ *     summary: Get city-level geographical analytics
+ *     tags: [Analytics]
+ *     parameters:
+ *       - in: query
+ *         name: startDate
+ *         schema:
+ *           type: string
+ *         description: Start date (YYYY-MM-DD)
+ *       - in: query
+ *         name: endDate
+ *         schema:
+ *           type: string
+ *         description: End date (YYYY-MM-DD)
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *         description: Predefined period (e.g. last7days, last30days)
+ *       - in: query
+ *         name: country
+ *         schema:
+ *           type: string
+ *         description: Country name filter
+ *     responses:
+ *       200:
+ *         description: Successfully retrieved city analytics
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     dateRange:
+ *                       type: object
+ *                       properties:
+ *                         startDate:
+ *                           type: string
+ *                         endDate:
+ *                           type: string
+ *                     filterApplied:
+ *                       type: object
+ *                       properties:
+ *                         country:
+ *                           type: string
+ *                     totalCities:
+ *                       type: integer
+ *                     cities:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           city:
+ *                             type: string
+ *                           country:
+ *                             type: string
+ *                           activeUsers:
+ *                             type: integer
+ *                           newUsers:
+ *                             type: integer
+ *                           sessions:
+ *                             type: integer
+ *       500:
+ *         description: Internal server error
+ */
+router.get('/geographical/cities', analyticsController.getCityAnalytics);
+
 module.exports = router;

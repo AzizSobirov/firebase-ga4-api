@@ -5,9 +5,12 @@ node_modules/
 .env
 .env.local
 .env.*.local
+.env.production
+.env.development
 
 # Firebase service account (CRITICAL - never commit)
 serviceAccountKey.json
+serviceAccountKeyDev.json
 *-firebase-adminsdk-*.json
 
 # Logs

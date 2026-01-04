@@ -28,12 +28,192 @@ class AnalyticsService {
   }
 
   /**
+   * Parse and validate date range parameters
+   * @param {Object} params - Query parameters containing startDate, endDate, period
+   * @returns {Object} Validated startDate and endDate
+   */
+  parseDateRange(params) {
+    const { startDate, endDate, period = 'last7days' } = params;
+    
+    // If specific dates are provided, validate them
+    if (startDate && endDate) {
+      const start = new Date(startDate);
+      const end = new Date(endDate);
+      
+      if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+        throw new Error('Invalid date format. Use YYYY-MM-DD format.');
+      }
+      
+      if (start > end) {
+        throw new Error('Start date cannot be later than end date.');
+      }
+      
+      return {
+        startDate: start.toISOString().split('T')[0],
+        endDate: end.toISOString().split('T')[0]
+      };
+    }
+    
+    // Handle predefined periods
+    return this.getPredefinedDateRange(period);
+  }
+
+  /**
+   * Get predefined date ranges
+   * @param {string} period - Period identifier
+   * @returns {Object} startDate and endDate
+   */
+  getPredefinedDateRange(period) {
+    const endDate = new Date();
+    const startDate = new Date();
+    
+    switch (period) {
+      case 'today':
+        return {
+          startDate: endDate.toISOString().split('T')[0],
+          endDate: endDate.toISOString().split('T')[0]
+        };
+      case 'yesterday':
+        startDate.setDate(startDate.getDate() - 1);
+        endDate.setDate(endDate.getDate() - 1);
+        return {
+          startDate: startDate.toISOString().split('T')[0],
+          endDate: endDate.toISOString().split('T')[0]
+        };
+      case 'last7days':
+        startDate.setDate(startDate.getDate() - 7);
+        break;
+      case 'last30days':
+        startDate.setDate(startDate.getDate() - 30);
+        break;
+      case 'last90days':
+        startDate.setDate(startDate.getDate() - 90);
+        break;
+      case 'thisweek':
+        const today = endDate.getDay();
+        startDate.setDate(endDate.getDate() - today);
+        break;
+      case 'lastweek':
+        const lastWeekEnd = new Date(endDate);
+        lastWeekEnd.setDate(endDate.getDate() - endDate.getDay() - 1);
+        startDate.setDate(lastWeekEnd.getDate() - 6);
+        return {
+          startDate: startDate.toISOString().split('T')[0],
+          endDate: lastWeekEnd.toISOString().split('T')[0]
+        };
+      case 'thismonth':
+        startDate.setDate(1);
+        break;
+      case 'lastmonth':
+        endDate.setDate(0); // Last day of previous month
+        startDate.setMonth(endDate.getMonth(), 1);
+        break;
+      default:
+        startDate.setDate(startDate.getDate() - 7);
+    }
+    
+    return {
+      startDate: startDate.toISOString().split('T')[0],
+      endDate: endDate.toISOString().split('T')[0]
+    };
+  }
+
+  /**
+   * Get real-time active users
+   * Returns count of users currently active on the website
+   */
+  async getRealTimeActiveUsers() {
+    try {
+      const [response] = await this.analyticsDataClient.runRealtimeReport({
+        property: this.propertyId,
+        dimensions: [],
+        metrics: [{ name: 'activeUsers' }]
+      });
+
+      const activeUsers = response.rows?.[0]?.metricValues?.[0]?.value || 0;
+      
+      return {
+        activeUsers: parseInt(activeUsers),
+        timestamp: new Date().toISOString(),
+        pre:  response.rows
+      };
+    } catch (error) {
+      console.error('Error fetching real-time active users:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get real-time active users by page
+   * Returns active users grouped by current page
+   */
+  async getRealTimeActiveUsersByPage() {
+    try {
+      const [response] = await this.analyticsDataClient.runRealtimeReport({
+        property: this.propertyId,
+        dimensions: [{ name: 'unifiedScreenName' }],
+        metrics: [{ name: 'activeUsers' }],
+        orderBys: [{ metric: { metricName: 'activeUsers' }, desc: true }],
+        limit: 20
+      });
+
+      const pages = response.rows?.map(row => ({
+        pageName: row.dimensionValues[0].value,
+        activeUsers: parseInt(row.metricValues[0].value) || 0
+      })) || [];
+
+      const totalActiveUsers = pages.reduce((sum, page) => sum + page.activeUsers, 0);
+      
+      return {
+        totalActiveUsers,
+        pages,
+        timestamp: new Date().toISOString()
+      };
+    } catch (error) {
+      console.error('Error fetching real-time active users by page:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get real-time active users by country
+   * Returns active users grouped by country
+   */
+  async getRealTimeActiveUsersByCountry() {
+    try {
+      const [response] = await this.analyticsDataClient.runRealtimeReport({
+        property: this.propertyId,
+        dimensions: [{ name: 'country' }],
+        metrics: [{ name: 'activeUsers' }],
+        orderBys: [{ metric: { metricName: 'activeUsers' }, desc: true }],
+        limit: 50
+      });
+
+      const countries = response.rows?.map(row => ({
+        country: row.dimensionValues[0].value,
+        activeUsers: parseInt(row.metricValues[0].value) || 0
+      })) || [];
+
+      const totalActiveUsers = countries.reduce((sum, country) => sum + country.activeUsers, 0);
+      
+      return {
+        totalActiveUsers,
+        countries,
+        timestamp: new Date().toISOString()
+      };
+    } catch (error) {
+      console.error('Error fetching real-time active users by country:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Get overview analytics data
    * Returns key metrics for dashboard overview
    */
-  async getOverview() {
+  async getOverview(params = {}) {
     try {
-      const { startDate, endDate } = this.getDateRange(7);
+      const { startDate, endDate } = this.parseDateRange(params);
 
       const [response] = await this.analyticsDataClient.runReport({
         property: this.propertyId,
@@ -44,7 +224,9 @@ class AnalyticsService {
           { name: 'activeUsers' },
           { name: 'newUsers' },
           { name: 'sessions' },
-          { name: 'screenPageViews' }
+          { name: 'screenPageViews' },
+          { name: 'averageSessionDuration' },
+          { name: 'bounceRate' }
         ]
       });
 
@@ -58,6 +240,8 @@ class AnalyticsService {
           newUsers: 0,
           sessions: 0,
           screenPageViews: 0,
+          averageSessionDuration: 0,
+          bounceRate: 0,
           dateRange: { startDate, endDate }
         };
       }
@@ -68,6 +252,8 @@ class AnalyticsService {
         newUsers: parseInt(row.metricValues[2].value) || 0,
         sessions: parseInt(row.metricValues[3].value) || 0,
         screenPageViews: parseInt(row.metricValues[4].value) || 0,
+        averageSessionDuration: parseFloat(row.metricValues[5].value) || 0,
+        bounceRate: parseFloat(row.metricValues[6].value) || 0,
         dateRange: { startDate, endDate }
       };
 
@@ -81,9 +267,9 @@ class AnalyticsService {
    * Get daily users statistics
    * Returns user counts grouped by date
    */
-  async getDailyUsers() {
+  async getDailyUsers(params = {}) {
     try {
-      const { startDate, endDate } = this.getDateRange(30);
+      const { startDate, endDate } = this.parseDateRange(params.period ? params : { ...params, period: 'last30days' });
 
       const [response] = await this.analyticsDataClient.runReport({
         property: this.propertyId,
@@ -92,7 +278,8 @@ class AnalyticsService {
         metrics: [
           { name: 'activeUsers' },
           { name: 'newUsers' },
-          { name: 'sessions' }
+          { name: 'sessions' },
+          { name: 'screenPageViews' }
         ],
         orderBys: [{ dimension: { dimensionName: 'date' }, desc: false }]
       });
@@ -102,11 +289,13 @@ class AnalyticsService {
         date: this.formatDate(row.dimensionValues[0].value),
         activeUsers: parseInt(row.metricValues[0].value) || 0,
         newUsers: parseInt(row.metricValues[1].value) || 0,
-        sessions: parseInt(row.metricValues[2].value) || 0
+        sessions: parseInt(row.metricValues[2].value) || 0,
+        pageViews: parseInt(row.metricValues[3].value) || 0
       })) || [];
 
       return {
         dateRange: { startDate, endDate },
+        totalDays: dailyData.length,
         data: dailyData
       };
 
@@ -120,9 +309,10 @@ class AnalyticsService {
    * Get top pages statistics
    * Returns most viewed pages with metrics
    */
-  async getTopPages() {
+  async getTopPages(params = {}) {
     try {
-      const { startDate, endDate } = this.getDateRange(7);
+      const { startDate, endDate } = this.parseDateRange(params);
+      const { limit = 20 } = params;
 
       const [response] = await this.analyticsDataClient.runReport({
         property: this.propertyId,
@@ -133,10 +323,12 @@ class AnalyticsService {
         ],
         metrics: [
           { name: 'screenPageViews' },
-          { name: 'activeUsers' }
+          { name: 'activeUsers' },
+          { name: 'averageSessionDuration' },
+          { name: 'bounceRate' }
         ],
         orderBys: [{ metric: { metricName: 'screenPageViews' }, desc: true }],
-        limit: 10
+        limit: parseInt(limit)
       });
 
       // Format response
@@ -144,7 +336,9 @@ class AnalyticsService {
         pagePath: row.dimensionValues[0].value,
         pageTitle: row.dimensionValues[1].value,
         screenPageViews: parseInt(row.metricValues[0].value) || 0,
-        activeUsers: parseInt(row.metricValues[1].value) || 0
+        activeUsers: parseInt(row.metricValues[1].value) || 0,
+        averageSessionDuration: parseFloat(row.metricValues[2].value) || 0,
+        bounceRate: parseFloat(row.metricValues[3].value) || 0
       })) || [];
 
       return {
@@ -163,37 +357,173 @@ class AnalyticsService {
    * Get events statistics
    * Returns top events with counts
    */
-  async getEvents() {
+  async getEvents(params = {}) {
     try {
-      const { startDate, endDate } = this.getDateRange(7);
+      const { startDate, endDate } = this.parseDateRange(params);
+      const { limit = 20, eventName } = params;
+
+      const dimensions = [{ name: 'eventName' }];
+      const dimensionFilter = eventName ? {
+        filter: {
+          fieldName: 'eventName',
+          stringFilter: {
+            matchType: 'CONTAINS',
+            value: eventName
+          }
+        }
+      } : undefined;
 
       const [response] = await this.analyticsDataClient.runReport({
         property: this.propertyId,
         dateRanges: [{ startDate, endDate }],
-        dimensions: [{ name: 'eventName' }],
+        dimensions,
+        dimensionFilter,
         metrics: [
           { name: 'eventCount' },
-          { name: 'totalUsers' }
+          { name: 'totalUsers' },
+          { name: 'eventValue' }
         ],
         orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }],
-        limit: 20
+        limit: parseInt(limit)
       });
 
       // Format response
       const events = response.rows?.map(row => ({
         eventName: row.dimensionValues[0].value,
         eventCount: parseInt(row.metricValues[0].value) || 0,
-        totalUsers: parseInt(row.metricValues[1].value) || 0
+        totalUsers: parseInt(row.metricValues[1].value) || 0,
+        eventValue: parseFloat(row.metricValues[2].value) || 0
       })) || [];
 
       return {
         dateRange: { startDate, endDate },
+        filterApplied: eventName ? { eventName } : null,
         totalEvents: events.length,
         events
       };
 
     } catch (error) {
       console.error('Error fetching events:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get geographical analytics data
+   * Returns user data grouped by country with optional date filtering
+   */
+  async getGeographicalAnalytics(params = {}) {
+    try {
+      const { startDate, endDate } = this.parseDateRange(params);
+
+      const [response] = await this.analyticsDataClient.runReport({
+        property: this.propertyId,
+        dateRanges: [{ startDate, endDate }],
+        dimensions: [
+          { name: 'country' },
+          { name: 'countryId' }
+        ],
+        metrics: [
+          { name: 'activeUsers' },
+          { name: 'newUsers' },
+          { name: 'sessions' },
+          { name: 'screenPageViews' },
+          { name: 'averageSessionDuration' }
+        ],
+        orderBys: [{ metric: { metricName: 'activeUsers' }, desc: true }],
+        limit: 100
+      });
+
+      const countries = response.rows?.map(row => ({
+        country: row.dimensionValues[0].value,
+        countryCode: row.dimensionValues[1].value,
+        activeUsers: parseInt(row.metricValues[0].value) || 0,
+        newUsers: parseInt(row.metricValues[1].value) || 0,
+        sessions: parseInt(row.metricValues[2].value) || 0,
+        pageViews: parseInt(row.metricValues[3].value) || 0,
+        avgSessionDuration: parseFloat(row.metricValues[4].value) || 0
+      })) || [];
+
+      const totals = countries.reduce((acc, country) => ({
+        totalActiveUsers: acc.totalActiveUsers + country.activeUsers,
+        totalNewUsers: acc.totalNewUsers + country.newUsers,
+        totalSessions: acc.totalSessions + country.sessions,
+        totalPageViews: acc.totalPageViews + country.pageViews
+      }), {
+        totalActiveUsers: 0,
+        totalNewUsers: 0,
+        totalSessions: 0,
+        totalPageViews: 0
+      });
+
+      return {
+        dateRange: { startDate, endDate },
+        summary: {
+          totalCountries: countries.length,
+          ...totals
+        },
+        countries
+      };
+    } catch (error) {
+      console.error('Error fetching geographical analytics:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get city-level geographical analytics
+   * Returns user data grouped by city with optional date filtering
+   */
+  async getCityAnalytics(params = {}) {
+    try {
+      const { startDate, endDate } = this.parseDateRange(params);
+      const { country } = params; // Optional country filter
+
+      const dimensions = [
+        { name: 'city' },
+        { name: 'country' }
+      ];
+
+      const dimensionFilter = country ? {
+        filter: {
+          fieldName: 'country',
+          stringFilter: {
+            matchType: 'EXACT',
+            value: country
+          }
+        }
+      } : undefined;
+
+      const [response] = await this.analyticsDataClient.runReport({
+        property: this.propertyId,
+        dateRanges: [{ startDate, endDate }],
+        dimensions,
+        dimensionFilter,
+        metrics: [
+          { name: 'activeUsers' },
+          { name: 'newUsers' },
+          { name: 'sessions' }
+        ],
+        orderBys: [{ metric: { metricName: 'activeUsers' }, desc: true }],
+        limit: 100
+      });
+
+      const cities = response.rows?.map(row => ({
+        city: row.dimensionValues[0].value,
+        country: row.dimensionValues[1].value,
+        activeUsers: parseInt(row.metricValues[0].value) || 0,
+        newUsers: parseInt(row.metricValues[1].value) || 0,
+        sessions: parseInt(row.metricValues[2].value) || 0
+      })) || [];
+
+      return {
+        dateRange: { startDate, endDate },
+        filterApplied: country ? { country } : null,
+        totalCities: cities.length,
+        cities
+      };
+    } catch (error) {
+      console.error('Error fetching city analytics:', error);
       throw error;
     }
   }
